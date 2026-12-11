@@ -60,7 +60,11 @@ public class UiScreen extends Screen {
     }
 
     public UiHost host() { return host; }
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    *///?} else if >=26.1 {
     /*@Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
     *///?} else {
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {

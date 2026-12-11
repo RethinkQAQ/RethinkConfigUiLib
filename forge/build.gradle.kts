@@ -1,13 +1,14 @@
 import net.minecraftforge.jarjar.gradle.JarJar
 import net.minecraftforge.jarjar.gradle.JarJarExtension
 import net.minecraftforge.renamer.gradle.RenamerExtension
+import net.minecraftforge.accesstransformers.gradle.AccessTransformersExtension
+import net.minecraftforge.gradle.MavenizerInstance
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.tasks.GenerateModuleMetadata
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Provider
 import org.gradle.jvm.tasks.Jar
 import org.gradle.api.tasks.Copy
-import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.kotlin.dsl.withGroovyBuilder
 
 buildscript {
@@ -23,11 +24,9 @@ buildscript {
 
 plugins {
     id("net.minecraftforge.accesstransformers") version "2.0.0"
-    id("net.minecraftforge.gradle") version "[7.0.29,8.0)"
+    id("net.minecraftforge.gradle") version "[7.0.40,8.0)"
     id("multiloader-loader")
 }
-
-apply(plugin = "dev.kikugie.fletching-table")
 
 val minecraftVersion = commonMod.minecraftVersion
 val forgeMajor = minecraftVersion.major
@@ -41,10 +40,18 @@ val accessWidener = rootProject.file(
     "common/src/main/resources/accesswideners/${commonMod.mc}-${commonMod.id}.accesswidener"
 )
 check(accessWidener.isFile) { "Missing Access Widener: ${accessWidener.path}" }
+val effectiveAccess = resolveAccessTransformer(
+    accessWidener,
+    if (commonMod.unobfuscated) "official" else "named"
+)
+val effectiveAccessFile = providers.provider { effectiveAccess.singleFile }
+
+tasks.processResources {
+    from(effectiveAccess) { into("META-INF") }
+}
 
 minecraft {
     mappings("official", commonMod.mc)
-    useDefaultAccessTransformer()
 }
 
 
@@ -103,6 +110,11 @@ val minecraftExtension = extensions.getByName("minecraft")
 val forgeDependency = requireNotNull(minecraftExtension.withGroovyBuilder {
     "dependency"("net.minecraftforge:forge:${commonMod.mc}-${commonMod.dep("forge")}")
 })
+val transformedMinecraft = extensions.getByType<AccessTransformersExtension>().register {
+    setClasspath("net.minecraftforge:accesstransformers:8.2.17")
+    setMainClass("net.minecraftforge.accesstransformer.TransformerProcessor")
+    setConfig(effectiveAccessFile)
+}
 
 val snakeYaml = "org.snakeyaml:snakeyaml-engine:${providers.gradleProperty("rcui.snakeyaml_engine_version").get()}"
 val snakeYamlBundle = configurations.detachedConfiguration(project.dependencies.create(snakeYaml))
@@ -116,7 +128,7 @@ dependencies {
     // implementation dependency would also put core.jar on Forge's module
     // path and create a split-package with the merged classes.
     compileOnly(project(":core"))
-    implementation(forgeDependency)
+    add("implementation", transformedMinecraft.dep((forgeDependency as MavenizerInstance).asProvider()))
     val configDependency = project.dependencies.project(mapOf("path" to ":config"))
     compileOnly(configDependency)
     compileOnly(snakeYaml)
@@ -128,14 +140,6 @@ mixin {
     add(sourceSets["main"], "${commonMod.id}.refmap.json")
     config("${commonMod.id}.mixins.json")
     config("${commonMod.id}.forge.mixins.json")
-}
-
-extensions.getByName("fletchingTable").withGroovyBuilder {
-    "accessConverter" {
-        "register"("main") {
-            "add"(accessWidener.absolutePath)
-        }
-    }
 }
 
 if (supportsJarJar) {
@@ -237,7 +241,6 @@ sourceSets.named("main") {
     val outputDirectory = layout.buildDirectory.dir("sourceSets/$name")
     java.destinationDirectory.set(outputDirectory)
     output.setResourcesDir(outputDirectory.get().asFile)
-    resources.srcDir(layout.buildDirectory.dir("generated/access-transformer"))
 }
 val mergeEmbeddedClasses = tasks.register<Copy>("mergeEmbeddedClasses") {
     dependsOn(":core:classes", ":core:processResources", ":config:classes", ":config:processResources")
@@ -248,18 +251,8 @@ val mergeEmbeddedClasses = tasks.register<Copy>("mergeEmbeddedClasses") {
     into(sourceSets.named("main").get().output.classesDirs.singleFile)
     duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE
 }
-tasks.named<ProcessResources>("processResources") {
+tasks.named("processResources") {
     dependsOn(":config:processResources")
-    doLast {
-        // Header-only AW files are valid and Fletching Table intentionally
-        // omits an empty AT. Forge still expects the standard resource when
-        // the access transformer integration is enabled.
-        val atFile = destinationDir.resolve("META-INF/accesstransformer.cfg")
-        if (!atFile.exists()) {
-            atFile.parentFile.mkdirs()
-            atFile.writeText("# Generated from the versioned access widener.\n")
-        }
-    }
 }
 val prepareForgeDevMod = tasks.register("prepareForgeDevMod") {
     dependsOn("classes", "processResources", mergeEmbeddedClasses)

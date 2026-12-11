@@ -45,14 +45,20 @@ public final class FlatDemoButton extends AbstractWidget {
         this.action = action;
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+    *///?} else if >=26.1 {
     /*@Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
     *///?} else {
     @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     //?}
         UiRenderer renderer = new MinecraftUiRenderer(graphics);
         UiBounds bounds = new UiBounds(getX(), getY(), width, height);
+        //? if >=26.4 {
+        /*int color = isHovered() || isFocused() ? theme.palette().accentHover() : theme.palette().control();
+        *///?} else {
         int color = isHoveredOrFocused() ? theme.palette().accentHover() : theme.palette().control();
+        //?}
         renderer.fillRoundRect(bounds, theme.metrics().radius(), color);
         UiText text = UiText.literal(getMessage().getString());
         renderer.drawText(text, getX() + (width - renderer.textWidth(text)) / 2f,

@@ -27,7 +27,13 @@ import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+//? if >=26.4 {
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPassLayouts;
+//?} else {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.BindGroupLayouts;
@@ -39,6 +45,9 @@ import java.util.Optional;
 // RenderPearl pipeline implementation for Minecraft 26.3 and later.
 final class RenderPearlSdfBackend implements SdfBackend<GuiGraphicsExtractor> {
     private static final Map<SdfPipelineKey, RenderPipeline> PIPELINES = new HashMap<>();
+//? if >=26.4 {
+    private static final Map<SdfPipelineKey, GuiPipeline> GUI_PIPELINES = new HashMap<>();
+//?}
     private static boolean warned;
     private static boolean unavailable;
 
@@ -49,15 +58,26 @@ final class RenderPearlSdfBackend implements SdfBackend<GuiGraphicsExtractor> {
             double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
             SdfPipelineKey key = SdfPipelineKey.from(radius, stroke, outline, guiScale, coordinateScale);
             RenderPipeline pipeline = PIPELINES.computeIfAbsent(key, RenderPearlSdfBackend::pipeline);
+//? if >=26.4 {
+            CompiledRenderPipeline compiled = RenderSystem.getCompiledPipelineNullable(
+                pipeline, RenderPassLayouts.COLOR_ONLY.subpass(0));
+//?} else {
             CompiledRenderPipeline compiled = RenderSystem.getCompiledPipelineNullable(pipeline);
+//?}
             if (compiled == null) {
                 PIPELINES.remove(key, pipeline);
                 unavailable = true;
                 warn(new IllegalStateException("RCUI SDF pipeline compilation failed"));
                 return false;
             }
+//? if >=26.4 {
+            GuiPipeline guiPipeline = GUI_PIPELINES.computeIfAbsent(key, ignored -> GuiPipeline.of(() -> pipeline));
+            graphics.fill(guiPipeline, Math.round(box.x()), Math.round(box.y()), Math.round(box.x() + box.width()),
+                Math.round(box.y() + box.height()), color);
+//?} else {
             graphics.fill(pipeline, Math.round(box.x()), Math.round(box.y()), Math.round(box.x() + box.width()),
                 Math.round(box.y() + box.height()), color);
+//?}
             return true;
         } catch (RuntimeException exception) {
             unavailable = true;

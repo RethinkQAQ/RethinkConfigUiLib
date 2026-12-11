@@ -107,12 +107,16 @@ repositories {
     // does not reject a late content mutation of the Mojang repository.
     if (loader == null || loader == "fabric") {
         exclusiveContent {
-            forRepository {
+            forRepositories(
                 maven {
                     name = "MavenCentralLWJGL"
                     url = uri("https://repo1.maven.org/maven2")
+                },
+                maven {
+                    name = "MinecraftLibrariesLWJGL"
+                    url = uri("https://libraries.minecraft.net/")
                 }
-            }
+            )
             filter { includeGroup("org.lwjgl") }
         }
     }
