@@ -88,6 +88,10 @@ extensions.getByName("minecraft").withGroovyBuilder {
                 }
                 setProperty("workingDir", project.file("run"))
                 setProperty("client", name == "client")
+                if (commonMod.mc == "1.20.2") {
+                    // Forge 48 still reads MOD_CLASSES, but its userdev config omits it.
+                    "environment"("MOD_CLASSES", "{source_roots}")
+                }
                 "mods" {
                     "create"(commonMod.id) {
                         "source"(sourceSets["main"])
